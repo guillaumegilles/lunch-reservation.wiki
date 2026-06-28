@@ -2,296 +2,234 @@
 
 **Retour :** [Accueil](Home.md)
 
-## Organisation du code
+## Stack technique
 
-### Structure générale
+- **Python 3.11+**
+- **Django 5.2**
+- **SQLite** en local par défaut
+- **PostgreSQL** si `DATABASE_URL` est défini
+- **Bootstrap 5** via CDN
+- **JavaScript vanilla** directement embarqué dans les templates
+- **WhiteNoise** pour les fichiers statiques
 
-```
+## Structure du dépôt
+
+```text
 lunch-reservation/
-├── django_project/                    # Configuration Django
-│   ├── settings.py                    # Configuration du projet
-│   ├── urls.py                        # URLs racine
-│   ├── wsgi.py / asgi.py             # Points d'entrée serveur
-│   └── __init__.py
-│
-├── reservations/                      # Application principale
-│   ├── models.py                      # Modèles de données
-│   ├── views.py                       # Logique métier et vues
-│   ├── urls.py                        # Routes de l'application
-│   ├── forms.py                       # Formulaires Django
-│   ├── admin.py                       # Configuration admin Django
-│   ├── apps.py                        # Configuration de l'app
-│   │
-│   ├── templates/                     # Fichiers HTML
-│   │   ├── base.html                  # Layout de base
-│   │   ├── index.html                 # Page d'accueil
-│   │   ├── login.html                 # Formulaire connexion
-│   │   ├── register.html              # Formulaire inscription
-│   │   ├── dashboard.html             # Tableau de bord après connexion
-│   │   ├── calendar.html              # Calendrier interactif
-│   │   ├── admin.html                 # Récapitulatif staff
-│   │   ├── weekly_menu.html           # Gestion du menu hebdomadaire
-│   │   ├── suggestions.html           # Page des suggestions
-│   │   └── user_profile.html          # Profil utilisateur
-│   │
-│   ├── static/
-│   │   ├── style.css                  # Feuille de styles
-│   │   ├── calendar.js                # Logique du calendrier (AJAX)
-│   │   └── admin.js                   # Logique admin
-│   │
+├── django_project/
+│   ├── settings.py
+│   ├── urls.py
+│   ├── asgi.py
+│   └── wsgi.py
+├── reservations/
+│   ├── admin.py
+│   ├── db_compat.py
+│   ├── forms.py
+│   ├── models.py
+│   ├── urls.py
+│   ├── views.py
 │   ├── management/commands/
-│   │   └── init_db.py                 # Commande d'initialisation
-│   │
-│   ├── migrations/                    # Migrations Django
+│   │   ├── init_db.py
+│   │   └── seed_june_menus.py
+│   ├── migrations/
+│   ├── static/custom.css
+│   ├── templates/
 │   └── tests/
-│       ├── test_views.py              # Tests des vues
-│       ├── test_models.py             # Tests des modèles
-│       └── test_forms.py              # Tests des formulaires
-│
-├── wiki/                              # Documentation (ce dossier)
-├── specs/                             # Spécifications des features
-├── manage.py                          # Exécutable Django
-├── requirements.txt                   # Dépendances Python
-├── README.md                          # Readme principal
-├── db.sqlite3                         # Base de données (à générer)
-├── vercel.json                        # Configuration de déploiement Vercel
-└── .env.local / .env.production      # Variables d'environnement
+├── wiki/
+├── requirements.txt
+├── build.sh
+└── vercel.json
 ```
 
-## Modèles de données
+## Architecture applicative
 
-### User (Django built-in)
-Le modèle Django `User` est utilisé avec ces champs :
-- `username` — Identifiant (1 lettre + 6 chiffres)
-- `first_name` — Prénom
-- `last_name` — Nom
-- `is_staff` — Flag pour accès administration
+Le projet tient dans **une seule app Django** : `reservations`.
 
-### MealOption
-Options de repas disponibles
-```python
-- name (str)       # Nom de l'option (ex: "Poisson", "Végétarien")
-- is_active (bool) # Active ou inactive
-- order (int)      # Ordre d'affichage
-```
+### Couche modèles
 
-### DailyMenu
-Menu du jour défini par le staff
-```python
-- date (DateField)           # Date du jour
-- menu (str)                 # Description du menu
-```
+Définie dans `reservations/models.py` :
 
-### Lunch
-Réservation d'un utilisateur pour un jour donné
-```python
-- user (FK User)             # Utilisateur
-- lunch_date (DateField)     # Date de la réservation
-- lunch_choice (str)         # Choix du repas
-- unique_together: (user, lunch_date)
-```
+- `MealOption` : option sélectionnable et délai minimal ;
+- `DailyMenu` : menu affiché pour une date donnée ;
+- `Lunch` : réservation d'un utilisateur ;
+- `MealRating` : note 1..5 attachée à un `Lunch` ;
+- `UserProfile` : badge de l'utilisateur ;
+- `Suggestion` : retour libre envoyé depuis le dashboard.
 
-### MealRating
-Note donnée par un utilisateur après un repas
-```python
-- lunch (OneToOneField)      # Référence au repas
-- rating (int 1-5)           # Note de 1 à 5
-- created_at / updated_at    # Dates de création et modification
-```
+### Couche formulaires
 
-### UserProfile
-Profil étendu de l'utilisateur
-```python
-- user (OneToOneField)       # Référence utilisateur Django
-- badge_number (str)         # Numéro de badge
-```
+Définie dans `reservations/forms.py` :
 
-### Suggestion
-Suggestions d'améliorations des utilisateurs
-```python
-- user (FK User)             # Auteur de la suggestion
-- text (str)                 # Contenu (max 500 caractères)
-- created_at                 # Date de création
-- is_read (bool)             # Marquée comme lue par le staff
-```
+- `LoginForm`
+- `RegisterForm`
+- `WeeklyMenuForm`
+- `SuggestionForm`
 
-## Routes principales
+### Couche vues
 
-| Route | Méthode | Vue | Description |
-|-------|---------|-----|-------------|
-| `/` | GET | `index` | Page d'accueil |
-| `/login/` | GET/POST | `login_view` | Connexion |
-| `/register/` | GET/POST | `register_view` | Inscription |
-| `/logout/` | POST | `logout_view` | Déconnexion |
-| `/dashboard/` | GET | `dashboard` | Tableau de bord utilisateur |
-| `/calendar/` | GET | `calendar` | Calendrier mensuel |
-| `/save-lunch/` | POST | `save_lunch` | Enregistre une réservation (AJAX) |
-| `/admin-summary/` | GET | `admin_summary` | Récapitulatif staff |
-| `/weekly-menu/` | GET/POST | `weekly_menu` | Gestion du menu hebdomadaire |
-| `/suggestions/` | GET | `suggestions_list` | Liste des suggestions |
-| `/suggest/` | GET/POST | `suggest` | Formulaire de suggestion |
-| `/profile/` | GET | `user_profile` | Profil utilisateur |
-| `/meal-ratings/` | GET/POST | `meal_ratings` | Page d'évaluation des repas |
+Définie dans `reservations/views.py` :
 
-## Points clés du code
+| Vue | Rôle |
+|-----|------|
+| `index` | Page publique d'accueil |
+| `login_view` | Authentification et redirection vers le calendrier |
+| `register_view` | Création de compte + création du `UserProfile` |
+| `logout_view` | Déconnexion |
+| `dashboard_view` | Tableau de bord et formulaire de suggestion |
+| `calendar_view` | Construction de la grille mensuelle utilisateur |
+| `save_lunch` | Endpoint JSON de réservation / annulation |
+| `save_meal_rating` | Endpoint JSON de notation |
+| `admin_summary` | Vue staff du tableau mensuel + saisie des menus |
+| `submit_suggestion` | Persistance de la suggestion + tentative d'e-mail |
 
-### Authentification
-- Formulaire personnalisé `LoginForm` et `RegisterForm` avec validation du badge
-- Redirection automatique vers `/dashboard/` après connexion
-- Stockage des informations dans `UserProfile` via signal Django (OneToOne avec User)
+## Logique métier notable
 
-### Sécurité des dates
-La vue `save_lunch` effectue une **vérification côté serveur** :
-```python
-if lunch_date < localdate():
-    return JsonResponse({"error": "Cannot save past dates"}, status=400)
-```
+### Réservation selon le délai minimal
 
-### CSRF Protection
-Les formulaires AJAX incluent le token CSRF dans les headers HTTP :
-```javascript
-headers: {
-    "X-CSRFToken": getCookie("csrftoken"),
-    "Content-Type": "application/json"
-}
-```
+Le calendrier calcule les options disponibles à partir de `MealOption.advance_days`.
 
-### Calendrier interactif
-- Utilise JavaScript vanilla (pas de jQuery)
-- AJAX pour l'enregistrement des repas sans rechargement
-- Affichage des jours du mois avec navigation (mois précédent/suivant)
-- Jours passés grisés et non cliquables
+- une date trop proche peut rester visible ;
+- mais seules les options respectant le délai s'affichent dans la liste déroulante ;
+- la validation serveur refait le contrôle dans `save_lunch`.
 
-### Flash messages
-Utilise le framework Django `messages` :
-- Succès en vert
-- Erreurs en rouge
-- Affichage dans tous les templates via `{% for message in messages %}`
+### Pré-sélection du repas
 
-### Répliques françaises des jours/mois
-Définis dans `views.py` :
-```python
-FRENCH_WEEKDAY_NAMES = {0: "Lundi", 1: "Mardi", ...}
-FRENCH_MONTH_NAMES = {1: "janvier", ...}
-WEEKDAY_MENUS = {0: "Lundi: 🥗 Plat du jour", ...}
-```
+Pour chaque jour affiché :
 
-## Commandes Django utiles
+1. si `DailyMenu.menu` correspond exactement au nom d'une option active, cette option est présélectionnée ;
+2. sinon, la première option active est utilisée ;
+3. si l'utilisateur a déjà réservé, son choix actuel prime dans la liste.
+
+### Notation résiliente aux migrations incomplètes
+
+`views.py` contient une garde `_meal_rating_table_exists()` :
+
+- si la table `MealRating` manque, les étoiles sont désactivées ;
+- un avertissement est journalisé ;
+- l'endpoint de notation renvoie `503`.
+
+### Compatibilité de schéma pendant migration
+
+`db_compat.py` aide à reconnaître les erreurs de colonne manquante.
+
+Cas couverts :
+
+- absence de `MealOption.advance_days` ;
+- comportement de secours avec délai par défaut à `7` jours.
+
+## Templates
+
+| Template | Description |
+|----------|-------------|
+| `base.html` | layout Bootstrap, navbar, messages Django |
+| `index.html` | accueil public |
+| `login.html` | formulaire de connexion |
+| `register.html` | formulaire de création de compte |
+| `dashboard.html` | panneau principal et suggestions |
+| `calendar.html` | calendrier mensuel, réservation et notation |
+| `admin.html` | récapitulatif staff et formulaire hebdomadaire |
+
+La logique JavaScript du calendrier est intégrée directement dans `calendar.html`.
+
+## Configuration utile pour développer
+
+### Installation
 
 ```bash
-# Créer les tables
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 python manage.py migrate
-
-# Initialiser la base (admin + options)
 python manage.py init_db
-
-# Lancer les tests
-python manage.py test
-
-# Lancer le serveur
 python manage.py runserver
-
-# Shell interactif
-python manage.py shell
-
-# Créer un superuser supplémentaire
-python manage.py createsuperuser
-
-# Vérifier l'intégrité du projet
-python manage.py check
 ```
 
-## Développement local
+### Validation
 
-### Ajouter une feature
-1. Créer le modèle dans `models.py`
-2. Générer une migration : `python manage.py makemigrations`
-3. Appliquer : `python manage.py migrate`
-4. Implémenter la vue dans `views.py`
-5. Ajouter la route dans `urls.py`
-6. Créer le template HTML
-7. Écrire des tests dans `tests/`
+```bash
+python manage.py check
+python manage.py test
+```
 
-### Modifier un modèle existant
-1. Éditer `models.py`
-2. `python manage.py makemigrations`
-3. `python manage.py migrate`
-4. Tester localement
+### Données de démonstration
+
+- `init_db` crée le compte `Z999999 / password`
+- `init_db` garantit les options de repas par défaut
+- `seed_june_menus` remplit les menus de juin 2026
+
+## Gestion des données
+
+### Relations principales
+
+```text
+User 1---1 UserProfile
+User 1---n Lunch
+Lunch 1---1 MealRating
+User 1---n Suggestion
+DailyMenu est indépendant et indexé par date
+MealOption est indépendant et sert à valider les choix
+```
+
+### Pattern ORM clé
+
+Le projet utilise `update_or_create()` pour éviter les doublons :
+
+- réservations utilisateur ;
+- menus hebdomadaires ;
+- options de repas seedées.
 
 ## Tests
 
-Les tests se trouvent dans `reservations/tests/` :
-```bash
-# Lancer tous les tests
-python manage.py test
+Les tests se trouvent dans `reservations/tests/`.
 
-# Lancer un fichier spécifique
+### Ce qui est déjà couvert
+
+- inscription, connexion et validation du mot de passe ;
+- restrictions d'accès ;
+- règles de réservation ;
+- présélection du menu du jour ;
+- notation des repas ;
+- création des menus staff ;
+- suggestions et e-mails ;
+- commandes `init_db` et `seed_june_menus`.
+
+### Lancer une zone ciblée
+
+```bash
 python manage.py test reservations.tests.test_views
-
-# Lancer une classe spécifique
-python manage.py test reservations.tests.test_views.LoginViewTests
-
-# Lancer avec verbosité
-python manage.py test -v 2
+python manage.py test reservations.tests.test_management_commands
 ```
 
-## Débogage
+## Conseils pour faire évoluer l'application
 
-### Logging
-Activé dans `settings.py`, les logs s'affichent en console :
-```python
-LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'handlers': {
-        'console': {
-            'class': 'logging.StreamHandler',
-        },
-    },
-    'root': {
-        'handlers': ['console'],
-        'level': 'DEBUG',
-    },
-}
-```
+### Ajouter une nouvelle page
 
-### Inspection de la base
-```bash
-# Accéder au shell Django
-python manage.py shell
+1. créer la vue dans `views.py` ;
+2. exposer la route dans `reservations/urls.py` ;
+3. ajouter le template dans `reservations/templates/` ;
+4. protéger la vue avec `login_required` ou un contrôle staff si nécessaire ;
+5. compléter les tests.
 
-# Exemples de requêtes
-from reservations.models import Lunch
-from django.contrib.auth.models import User
+### Ajouter un champ modèle
 
-user = User.objects.get(username="K123456")
-lunches = Lunch.objects.filter(user=user)
-```
+1. modifier `models.py` ;
+2. lancer `python manage.py makemigrations` ;
+3. appliquer `python manage.py migrate` ;
+4. adapter vues, templates et admin ;
+5. ajouter des tests.
 
-## Conventions de code
+### Modifier une règle de réservation
 
-- **Langues** — Code en anglais, commentaires et variables en anglais, templates en français
-- **Nommage** — snake_case pour les variables/fonctions, PascalCase pour les classes
-- **Formatage** — 4 espaces d'indentation, max 100 caractères par ligne (conventions Django)
-- **Docstrings** — Documenter les fonctions complexes
-- **Tests** — Couvrir au moins les cas principaux
+Les points centraux sont :
 
-## Performance
+- `MealOption.advance_days`
+- `calendar_view`
+- `save_lunch`
+- les tests `CalendarAndLunchTests`
 
-### Optimisations principales
-- **select_related / prefetch_related** — Minimiser les requêtes N+1
-- **Database indexing** — Indices sur `(user, lunch_date)` de Lunch
-- **Caching** — Les options de repas sont cachées en session
-- **Pagination** — Le calendrier affiche un mois à la fois
+## Références complémentaires
 
-### Monitoring
-En production (Vercel) :
-- Utiliser les logs Vercel pour déboguer
-- Surveiller l'utilisation de la base de données PostgreSQL
-- Vérifier les requêtes lentes dans les logs Django
-
-## Prochaines étapes
-
-- [Configuration](Configuration.md) — Variables d'environnement
-- [Architecture](Architecture.md) — Diagrammes et flux
-- [Tests](../reservations/tests/) — Exemples de tests
+- [API Reference](03-API-Reference.md)
+- [Architecture](Architecture.md)
+- [Database](Database.md)
+- [Configuration](Configuration.md)

@@ -24,7 +24,4 @@
 - [Administration](05-Administration.md)
 - [Deployment](04-Deployment-Complete.md)
 - [Vercel Deployment](Vercel-Deployment.md)
-
-## Support
-
 - [Troubleshooting](Troubleshooting.md)

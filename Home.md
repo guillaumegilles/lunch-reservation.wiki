@@ -1,49 +1,70 @@
 # Lunch Reservation Wiki
 
-Bienvenue dans la documentation complète du projet **Lunch Reservation** — une application Django pour gérer les réservations de repas du midi en entreprise.
+Documentation de référence du projet **Lunch Reservation**, une application Django de réservation de repas d'entreprise.
 
-## 📚 Documentation complète
+## Vue d'ensemble
 
-### Pour commencer
-- **[Introduction](01-Introduction.md)** — Vue d'ensemble et objectifs du projet
-- **[Getting Started](Getting-Started.md)** — Installation et lancement en local
+L'application permet :
 
-### Pour les utilisateurs
-- **[User Guide](User-Guide.md)** — Comment réserver un repas
+- aux employés de créer un compte, réserver un repas et noter un repas passé ;
+- au staff de définir les menus hebdomadaires et consulter le récapitulatif mensuel ;
+- aux administrateurs de gérer les données depuis l'admin Django.
 
-### Pour le personnel (CSE)
-- **[Staff Guide](Staff-Guide.md)** — Accès au récapitulatif et gestion
-- **[Administration](05-Administration.md)** — Gestion complète du système
+L'interface métier est en **français**, l'authentification repose sur les **sessions Django**, et la logique métier vit dans une seule application Django : `reservations`.
 
-### Pour les développeurs
-- **[Developer Guide](02-Developer-Guide.md)** — Architecture, modèles, conventions de code
-- **[API Reference](03-API-Reference.md)** — Endpoints et formats JSON
-- **[Configuration](Configuration.md)** — Variables d'environnement
+## Parcours recommandés
 
-### Pour le déploiement
-- **[Deployment](04-Deployment-Complete.md)** — Déploiement en production
-- **[Vercel Deployment](Vercel-Deployment.md)** — Guide spécifique Vercel
-- **[Database](Database.md)** — PostgreSQL et sauvegardes
+| Profil | Commencer par | Continuer avec |
+|--------|----------------|----------------|
+| Employé | [Introduction](01-Introduction.md) | [Guide utilisateur](User-Guide.md) |
+| Staff / CSE | [Introduction](01-Introduction.md) | [Guide staff](Staff-Guide.md), [Administration](05-Administration.md) |
+| Développeur | [Getting Started](Getting-Started.md) | [Guide du développeur](02-Developer-Guide.md), [API Reference](03-API-Reference.md), [Architecture](Architecture.md) |
+| Exploitant / déploiement | [Configuration](Configuration.md) | [Deployment](04-Deployment-Complete.md), [Vercel Deployment](Vercel-Deployment.md), [Troubleshooting](Troubleshooting.md) |
 
-### Référence technique
-- **[Architecture](Architecture.md)** — Diagrammes et flux
-- **[Troubleshooting](Troubleshooting.md)** — Dépannage des erreurs courantes
+## Sommaire complet
 
-## 🎯 Parcours par profil
+### Démarrage
 
-| Profil | Objectif | Pages recommandées |
-|--------|----------|-------------------|
-| **Employé** | Réserver un repas | User Guide, Getting Started |
-| **Responsable CSE** | Gérer les réservations | Staff Guide, Administration |
-| **Développeur** | Comprendre le code | Developer Guide, API Reference, Architecture |
-| **Administrateur système** | Déployer et maintenir | Deployment, Administration, Troubleshooting |
+- [Introduction](01-Introduction.md)
+- [Getting Started](Getting-Started.md)
+- [Référence rapide](06-Quick-Reference.md)
+- [Configuration](Configuration.md)
 
-## ⚡ Démarrage rapide
+### Utilisation
 
-### Installation locale
+- [Guide utilisateur](User-Guide.md)
+- [Guide staff](Staff-Guide.md)
+
+### Administration et exploitation
+
+- [Administration](05-Administration.md)
+- [Deployment](04-Deployment-Complete.md)
+- [Vercel Deployment](Vercel-Deployment.md)
+- [Troubleshooting](Troubleshooting.md)
+
+### Développement
+
+- [Guide du développeur](02-Developer-Guide.md)
+- [API Reference](03-API-Reference.md)
+- [Architecture](Architecture.md)
+- [Database](Database.md)
+
+## Fonctionnalités réellement présentes
+
+- inscription avec identifiant au format `1 lettre + 6 chiffres` ;
+- connexion par session Django ;
+- calendrier mensuel utilisateur sur **jours ouvrés uniquement** ;
+- réservation avec contrôle serveur du délai minimal selon l'option choisie ;
+- annulation d'une réservation ;
+- notation des repas passés sur **5 étoiles** ;
+- récapitulatif mensuel staff avec notes moyennes par jour ;
+- saisie du menu hebdomadaire du lundi au vendredi ;
+- suggestions stockées en base et envoyées par e-mail si la configuration mail est disponible ;
+- administration via `/django-admin/`.
+
+## Démarrage express
+
 ```bash
-git clone <repo-url>
-cd lunch-reservation
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -52,66 +73,17 @@ python manage.py init_db
 python manage.py runserver
 ```
 
-Puis ouvrir : http://127.0.0.1:8000/
+Puis ouvrir `http://127.0.0.1:8000/`.
 
-**Comptes de test :**
-- Admin : `Z999999 / password`
-- Créer un utilisateur : Page d'inscription
+Compte d'administration initial après `init_db` :
 
-### Déployer en production
-Voir [Deployment](04-Deployment-Complete.md) pour Vercel ou serveur Linux.
+- identifiant : `Z999999`
+- mot de passe : `password`
 
-## 📋 Points importants
+## Points d'attention
 
-| Aspect | Détail |
-|--------|--------|
-| **Format identifiant** | 1 lettre + 6 chiffres (ex: `K589479`) |
-| **Connexion** | Redirection vers `/dashboard/` |
-| **Base locale** | SQLite (`db.sqlite3`) |
-| **Base production** | PostgreSQL via `DATABASE_URL` |
-| **Admin Django** | `/django-admin/` (superuser only) |
-| **Admin CSE** | `/admin-summary/` (staff only) |
-| **Calendrier** | Jours passés verrouillés automatiquement |
-
-## 🏗️ Structure du projet
-
-```
-lunch-reservation/
-├── django_project/                    # Configuration Django
-├── reservations/                      # Application principale
-│   ├── models.py                      # Modèles de données
-│   ├── views.py                       # Logique métier
-│   ├── urls.py                        # Routes
-│   ├── forms.py                       # Formulaires
-│   ├── templates/                     # Pages HTML
-│   ├── static/                        # CSS, JS
-│   ├── management/commands/init_db.py # Initialisation
-│   └── tests/                         # Tests
-├── wiki/                              # Documentation (vous êtes ici)
-├── specs/                             # Spécifications des features
-├── manage.py                          # Exécutable Django
-├── requirements.txt                   # Dépendances Python
-└── README.md                          # Readme principal
-```
-
-## 🔗 Liens utiles
-
-- **Repository** : [GitHub](https://github.com/skekcoon/lunch-reservation)
-- **Issues** : Signaler un bug ou demander une feature
-- **Wiki** : Vous lisez cette documentation
-- **Déploiement** : Vercel (gratuit), serveur Linux (optionnel)
-
-## 📞 Support
-
-- **Bug ou problème technique** : Voir [Troubleshooting](Troubleshooting.md)
-- **Question sur l'usage** : Voir [User Guide](User-Guide.md)
-- **Question d'administration** : Voir [Administration](05-Administration.md)
-- **Problème de déploiement** : Voir [Deployment](04-Deployment-Complete.md)
-
-## 📝 Pages legacy
-
-Les pages suivantes conservent l'historique du projet :
-- [Database.md](Database.md) — Documentation BD originale
-- [Architecture.md](Architecture.md) — Diagrammes d'architecture
-- [Configuration.md](Configuration.md) — Variables d'environnement détaillées
-- [Getting-Started.md](Getting-Started.md) — Installation détaillée
+- Le calendrier n'affiche pas les week-ends.
+- Une option de repas n'est proposée que si son délai minimal (`advance_days`) est respecté.
+- La notation n'est disponible que pour un repas passé déjà réservé.
+- Si la migration `0006_mealrating` n'a pas été appliquée, l'interface masque la notation et affiche un avertissement.
+- La configuration actuelle accepte `ALLOWED_HOSTS = ["*"]` ; voir [Configuration](Configuration.md) et [Deployment](04-Deployment-Complete.md) pour les implications.

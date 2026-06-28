@@ -2,133 +2,185 @@
 
 **Retour :** [Accueil](Home.md)
 
+Cette page décrit le déploiement réel du projet et les points à vérifier avant une mise en production.
+
 ## Environnements supportés
 
-L'application peut être déployée sur :
-1. **Développement local** — SQLite, Django runserver
-2. **Staging** — PostgreSQL, serveur de test
-3. **Production** — PostgreSQL, Vercel, ou autre PaaS
+| Environnement | Base de données | Usage |
+|--------------|-----------------|-------|
+| Local | SQLite (`db.sqlite3`) | développement rapide |
+| Hébergé | PostgreSQL via `DATABASE_URL` | staging / production |
 
-## Checklist de déploiement
+## Pré-requis
 
-Avant tout déploiement, vérifier :
+- Python 3.11+ ;
+- accès à une base PostgreSQL pour la prod ;
+- variables d'environnement configurées ;
+- dépendances installées via `requirements.txt`.
 
-- [ ] Toutes les migrations appliquées (`python manage.py migrate`)
-- [ ] Les tests passent (`python manage.py test`)
-- [ ] Variables d'environnement configurées
-- [ ] Base de données créée et initialisée
-- [ ] Utilisateur admin créé (`python manage.py init_db`)
-- [ ] Collecte des fichiers statiques (`python manage.py collectstatic`)
-- [ ] HTTPS forcé en production (`SECURE_SSL_REDIRECT=True`)
-- [ ] DEBUG désactivé (`DEBUG=False`)
-
-## Préparation de la production
-
-### 1. Variables d'environnement
-
-Créer un fichier `.env.production` à la racine :
+## Checklist avant déploiement
 
 ```bash
-# Base de données
-DATABASE_URL=postgresql://user:password@host:5432/lunch_db
-
-# Django
-SECRET_KEY=votre_clé_secrète_très_longue_et_aléatoire
-DEBUG=False
-ALLOWED_HOSTS=localhost,127.0.0.1,example.com,www.example.com
-
-# Sécurité
-SECURE_SSL_REDIRECT=True
-SESSION_COOKIE_SECURE=True
-CSRF_COOKIE_SECURE=True
-SESSION_COOKIE_HTTPONLY=True
-
-# Email (optionnel)
-EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USE_TLS=True
-EMAIL_HOST_USER=votre_email@gmail.com
-EMAIL_HOST_PASSWORD=mot_de_passe_app
-```
-
-**Générer une SECRET_KEY sécurisée :**
-```bash
-python3 -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
-```
-
-### 2. Collecte des fichiers statiques
-
-```bash
+python manage.py check
+python manage.py test
+python manage.py migrate
+python manage.py init_db
 python manage.py collectstatic --no-input
 ```
 
-### 3. Vérification finale
+Vérifier aussi :
 
-```bash
-python manage.py check --deploy
-python manage.py test
-python manage.py showmigrations
+- `SECRET_KEY` défini ;
+- `DEBUG=False` ;
+- `DATABASE_URL` pointe vers PostgreSQL ;
+- la configuration mail est en place si vous voulez les notifications de suggestion ;
+- les migrations `0006` et `0007` sont appliquées.
+
+## Variables d'environnement utilisées par le code
+
+| Variable | Rôle | Exemple |
+|----------|------|---------|
+| `SECRET_KEY` | clé Django | valeur longue et unique |
+| `DEBUG` | active ou désactive le mode debug | `False` |
+| `DATABASE_URL` | active PostgreSQL | `postgresql://user:pass@host/dbname` |
+| `EMAIL_BACKEND` | backend d'envoi de mail | backend SMTP ou console |
+| `EMAIL_HOST` | serveur SMTP | `smtp.example.com` |
+| `EMAIL_PORT` | port SMTP | `587` |
+| `EMAIL_USE_TLS` | TLS SMTP | `True` |
+| `EMAIL_HOST_USER` | identifiant SMTP | `mailer@example.com` |
+| `EMAIL_HOST_PASSWORD` | mot de passe SMTP | `...` |
+| `DEFAULT_FROM_EMAIL` | expéditeur des mails | `noreply@example.com` |
+| `SUGGESTION_RECIPIENT_EMAIL` | destinataire des suggestions | `cse@example.com` |
+
+## Points de configuration à connaître
+
+### Hôtes
+
+Le code actuel fixe :
+
+```python
+ALLOWED_HOSTS = ["*"]
 ```
 
-## Déploiement sur Vercel
+Cela simplifie les déploiements mais n'est pas une configuration de durcissement. Si vous voulez restreindre les hôtes autorisés, il faut adapter `django_project/settings.py`.
 
-Vercel offre déploiement gratuit avec PostgreSQL.
+### HTTPS et cookies sécurisés
 
-**Étapes :**
+Le projet n'active pas automatiquement :
 
-1. Créer compte Vercel : https://vercel.com
-2. Connecter le repo GitHub
-3. Ajouter variables d'environnement dans Vercel Dashboard
-4. Vercel crée automatiquement PostgreSQL et fournit `DATABASE_URL`
-5. Push sur main pour déployer
+- `SECURE_SSL_REDIRECT`
+- `SESSION_COOKIE_SECURE`
+- `CSRF_COOKIE_SECURE`
 
-## Déploiement avec Gunicorn + Nginx
+Si votre environnement l'exige, ajoutez ces réglages dans `settings.py` ou via un mécanisme de settings séparés.
+
+## Déploiement sur un serveur Linux
+
+### 1. Préparer l'application
+
+```bash
+git clone <repo>
+cd lunch-reservation
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 2. Configurer l'environnement
+
+```bash
+export SECRET_KEY="<secret>"
+export DEBUG=False
+export DATABASE_URL="postgresql://user:pass@host:5432/lunch"
+export EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend"
+export EMAIL_HOST="smtp.example.com"
+export EMAIL_PORT=587
+export EMAIL_USE_TLS=True
+export EMAIL_HOST_USER="mailer@example.com"
+export EMAIL_HOST_PASSWORD="<smtp-password>"
+export DEFAULT_FROM_EMAIL="noreply@example.com"
+export SUGGESTION_RECIPIENT_EMAIL="cse@example.com"
+```
+
+### 3. Initialiser
+
+```bash
+python manage.py migrate
+python manage.py init_db
+python manage.py collectstatic --no-input
+```
+
+### 4. Lancer avec Gunicorn
 
 ```bash
 pip install gunicorn
-gunicorn django_project.wsgi:application --bind 0.0.0.0:8000 --workers 4
+gunicorn django_project.wsgi:application --bind 0.0.0.0:8000 --workers 3
 ```
 
-## Base de données PostgreSQL
+Un reverse proxy Nginx peut ensuite servir HTTPS et les fichiers statiques.
 
-**Sauvegarder :**
+## Déploiement Vercel
+
+Le dépôt contient déjà :
+
+- `vercel.json`
+- `build.sh`
+
+### Ce que fait `build.sh`
+
+1. vérifie que `DATABASE_URL` est défini au moment du build ;
+2. installe les dépendances ;
+3. applique les migrations ;
+4. exécute `init_db` ;
+5. lance `collectstatic`.
+
+### Implication importante
+
+Sur Vercel, `DATABASE_URL` doit être disponible **au build**, sinon le build échoue volontairement pour éviter l'usage accidentel de SQLite.
+
+Voir aussi [Vercel Deployment](Vercel-Deployment.md).
+
+## Vérifications après déploiement
+
+1. ouvrir `/` ;
+2. se connecter avec un compte de test ;
+3. ouvrir `/calendar/` ;
+4. vérifier la sauvegarde d'une réservation future ;
+5. vérifier `/admin-summary/` avec un compte staff ;
+6. vérifier `/django-admin/` avec le superuser ;
+7. vérifier l'envoi de suggestion si l'e-mail est configuré.
+
+## Opérations courantes
+
+### Nouvelle version
+
 ```bash
-pg_dump lunch_db > backup_$(date +%Y%m%d).sql
-```
-
-**Restaurer :**
-```bash
-psql lunch_db < backup_20260611.sql
-```
-
-## Monitoring
-
-- Consulter les logs : `vercel logs app-name` (Vercel)
-- Configurer Sentry pour les erreurs
-- Surveiller CPU/RAM et espace disque
-- Vérifier les requêtes lentes à la BD
-
-## Rollback
-
-**Sur Vercel :** Promouvoir le déploiement précédent depuis le Dashboard
-
-**Sur serveur Linux :**
-```bash
-git checkout HEAD~1
+git pull
+source .venv/bin/activate
+pip install -r requirements.txt
 python manage.py migrate
-sudo systemctl restart gunicorn nginx
+python manage.py collectstatic --no-input
+python manage.py check
+python manage.py test
 ```
 
-## Troubleshooting courant
+### Créer un superuser supplémentaire
 
-| Problème | Solution |
-|----------|----------|
-| "No module named django" | Installer les dépendances : `pip install -r requirements.txt` |
-| "Allowed host not valid" | Ajouter le domaine à `ALLOWED_HOSTS` |
-| "Static files not served" | Collecter : `python manage.py collectstatic --no-input` |
-| "Database not accessible" | Vérifier `DATABASE_URL` et permissions PostgreSQL |
+```bash
+python manage.py createsuperuser
+```
 
-Voir [Troubleshooting](Troubleshooting.md) pour plus de détails.
+### Forcer le seed des menus de juin
 
-**Retour :** [Accueil](Home.md)
+```bash
+python manage.py seed_june_menus --force
+```
+
+## Dépannage rapide
+
+- build Vercel en échec sur `DATABASE_URL` : variable absente au build ;
+- notation absente : migration `0006_mealrating` non appliquée ;
+- certaines options de repas manquent : délai `advance_days` trop court pour la date choisie ;
+- suggestions non reçues par e-mail : vérifier `EMAIL_*` et `SUGGESTION_RECIPIENT_EMAIL`.
+
+Pour plus de cas, voir [Troubleshooting](Troubleshooting.md).

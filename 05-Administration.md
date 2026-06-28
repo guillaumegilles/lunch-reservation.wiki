@@ -2,278 +2,215 @@
 
 **Retour :** [Accueil](Home.md)
 
-## Vue d'ensemble
+Ce guide couvre la gestion applicative avec les outils réellement présents : **page staff**, **admin Django** et **commandes de management**.
 
-Le guide d'administration couvre les tâches pour les responsables CSE et administrateurs système qui gèrent l'application Lunch Reservation.
+## Rôles
 
-## Rôles et permissions
+| Rôle | Capacités principales |
+|------|-----------------------|
+| Utilisateur standard | utiliser le calendrier et envoyer une suggestion |
+| Staff (`is_staff=True`) | accéder à `/admin-summary/` et à l'admin Django si autorisé |
+| Superuser | accès complet à `/django-admin/` |
 
-### Administrateur Système
-- Accès complet via `/django-admin/`
-- Gestion des utilisateurs, comptes et permissions
-- Maintenance du serveur et base de données
-- Déploiement et mise à jour de l'application
+## Compte initial
 
-### Responsable CSE (Staff)
-- Accès à `/admin-summary/` — Récapitulatif des réservations
-- Gestion du menu hebdomadaire
-- Visualisation des suggestions d'utilisateurs
-- Impossibilité de modifier ou supprimer des données d'autres utilisateurs
-
-## Interface d'administration Django
-
-Accès : `/django-admin/`
-
-### Gestion des utilisateurs
-
-**Ajouter un utilisateur :**
-1. Admin → Users → Add User
-2. Remplir : username (identifiant au format 1 lettre + 6 chiffres), password
-3. Sauvegarder
-4. Modifier le profil pour ajouter first_name, last_name
-
-**Promouvoir un utilisateur en Staff :**
-1. Admin → Users → Sélectionner l'utilisateur
-2. Cocher "Staff status"
-3. Sauvegarder
-
-**Promouvoir un utilisateur en Superuser :**
-1. Admin → Users → Sélectionner l'utilisateur
-2. Cocher "Superuser status" (accorde toutes les permissions)
-3. Sauvegarder
-
-**Réinitialiser un mot de passe :**
-```bash
-python manage.py changepassword K123456
-```
-
-### Gestion des options de repas
-
-**Ajouter une option :**
-1. Admin → Meal Options → Add Meal Option
-2. Remplir : name (ex: "Végétarien"), is_active (cocher), order (ordre d'affichage)
-3. Sauvegarder
-
-**Désactiver une option :**
-1. Admin → Meal Options → Sélectionner l'option
-2. Décocher "Is active"
-3. Sauvegarder
-
-Les options désactivées n'apparaissent plus dans le calendrier utilisateur mais restent visibles pour l'historique.
-
-### Consultation des réservations
-
-**Voir les réservations d'un utilisateur :**
-1. Admin → Lunches → Filtrer par "User"
-2. Cliquer sur un utilisateur
-3. Voir toutes ses réservations
-
-**Voir les réservations d'une date :**
-1. Admin → Lunches → Filtrer par "Lunch date"
-2. Sélectionner la date
-3. Voir toutes les réservations du jour
-
-**Export en CSV (optionnel) :**
-Sélectionner les lignes → Actions → Export as CSV
-
-### Gestion des notations
-
-**Consulter les notes (ratings) :**
-1. Admin → Meal Ratings
-2. Voir toutes les notes (1-5 étoiles) avec dates et utilisateurs
-
-**Analyser les repas les mieux notés :**
-Filtrer par rating pour voir les tendances
-
-## Interface d'administration Staff
-
-Accès : `/admin-summary/` (nécessite `is_staff=True`)
-
-### Récapitulatif mensuel
-
-**Vue :**
-- Tableau avec dates et comptes de réservations par option
-- Navigation mois précédent/suivant
-- Total des réservations par jour
-
-**Utilité :**
-- Vérifier les quantités à commander
-- Anticiper les pics de demande
-
-### Gestion du menu hebdomadaire
-
-**Accès :** `/weekly-menu/`
-
-**Éditer le menu :**
-1. Sélectionner la semaine (lundi)
-2. Remplir les menus pour chaque jour (lundi-vendredi)
-3. Sauvegarder
-
-**Affichage aux utilisateurs :**
-Les menus définis apparaissent dans le calendrier sous le jour correspondant.
-
-### Suggestions et feedback
-
-**Accès :** `/suggestions/`
-
-**Consulter les suggestions :**
-1. Liste de toutes les suggestions avec date et auteur
-2. Cliquer pour voir le détail
-3. Marquer comme "lue"
-
-**Actions recommandées :**
-- Lire régulièrement pour recueillir du feedback
-- Répondre aux suggestions pertinentes
-- Intégrer les améliorations dans les futurs menus
-
-## Commandes d'administration
-
-### Gestion des utilisateurs
+La commande suivante crée le compte administrateur par défaut s'il n'existe pas déjà :
 
 ```bash
-# Créer l'utilisateur admin par défaut
 python manage.py init_db
+```
 
-# Créer un superuser supplémentaire
-python manage.py createsuperuser
+Compte créé :
 
-# Réinitialiser un mot de passe
+- identifiant : `Z999999`
+- mot de passe : `password`
+
+## Page staff : `/admin-summary/`
+
+### À quoi sert-elle ?
+
+- consulter les réservations du mois ;
+- voir les notes moyennes par jour ;
+- voir les notes par utilisateur ;
+- définir les menus d'une semaine.
+
+### Prérequis
+
+Le compte doit avoir `is_staff=True`.
+
+### Saisie des menus hebdomadaires
+
+Le formulaire demande :
+
+- une date de début de semaine ;
+- un menu pour chaque jour du lundi au vendredi.
+
+Règle importante :
+
+- `week_start` doit être un **lundi** ;
+- sinon la page affiche `Veuillez choisir un lundi.`
+
+Les enregistrements sont stockés dans `DailyMenu`.
+
+## Administration Django : `/django-admin/`
+
+## Utilisateurs
+
+### Promouvoir un utilisateur en staff
+
+#### Depuis l'interface
+
+1. ouvrir `Users` ;
+2. choisir l'utilisateur ;
+3. cocher **Staff status** ;
+4. enregistrer.
+
+#### Depuis le shell
+
+```bash
+python manage.py shell -c "from django.contrib.auth.models import User; User.objects.filter(username='alice').update(is_staff=True)"
+```
+
+### Réinitialiser un mot de passe
+
+```bash
 python manage.py changepassword K123456
-
-# Voir tous les utilisateurs (shell)
-python manage.py shell
->>> from django.contrib.auth.models import User
->>> User.objects.all()
 ```
 
-### Gestion des données
+## Modèles administrables
+
+### `MealOption`
+
+Usage :
+
+- activer ou désactiver une option ;
+- définir l'ordre d'affichage ;
+- régler `advance_days`.
+
+Effet métier :
+
+- une option inactive disparaît du calendrier ;
+- `advance_days` pilote le délai minimal de réservation ;
+- l'ordre influence la liste et l'option de secours présélectionnée.
+
+### `DailyMenu`
+
+Usage :
+
+- enregistrer un intitulé de menu par date ;
+- corriger un menu saisi depuis la page staff ;
+- préparer des menus à l'avance.
+
+### `Lunch`
+
+Usage :
+
+- consulter les réservations par utilisateur ou par date ;
+- rechercher un choix de repas ;
+- vérifier ce qui a été enregistré.
+
+### `MealRating`
+
+Usage :
+
+- consulter les notes individuelles ;
+- filtrer les notes faibles ou élevées ;
+- analyser la satisfaction par repas réservé.
+
+### `Suggestion`
+
+Usage :
+
+- lire les suggestions envoyées depuis le dashboard ;
+- marquer `is_read` ;
+- suivre l'historique des retours utilisateurs.
+
+### `UserProfile`
+
+Le profil utilisateur est attaché à `User` via un inline dans l'admin.
+
+Il permet de conserver le `badge_number`.
+
+## Commandes utiles
+
+### Base applicative
 
 ```bash
-# Accéder au shell Django
-python manage.py shell
-
-# Exemples de requêtes
-from reservations.models import Lunch, MealOption
-from django.contrib.auth.models import User
-from datetime import date
-
-# Voir les réservations du 15 juin
-lunches = Lunch.objects.filter(lunch_date=date(2026, 6, 15))
-
-# Compter les réservations par option
-from django.db.models import Count
-summary = Lunch.objects.filter(lunch_date=date(2026, 6, 15)).values('lunch_choice').annotate(count=Count('id'))
-
-# Ajouter une option
-MealOption.objects.create(name="Poulet rôti", is_active=True, order=2)
-```
-
-### Maintenance
-
-```bash
-# Vérifier l'intégrité
-python manage.py check
-
-# Voir les migrations
-python manage.py showmigrations
-
-# Appliquer les migrations
 python manage.py migrate
-
-# Lancer les tests
+python manage.py check
 python manage.py test
-
-# Collecter les fichiers statiques
 python manage.py collectstatic --no-input
-
-# Vider le cache (si configuré)
-python manage.py clear_cache
 ```
 
-## Statistiques et rapports
+### Comptes
 
-### Vue d'ensemble mensuelle
-
-Via `/admin-summary/`, vous pouvez :
-- Voir le total des réservations par jour
-- Identifier les pics (jours avec plus de réservations)
-- Analyser les tendances (lundi-vendredi vs week-end)
-
-### Export des données
-
-**Via Django Admin :**
-1. Sélectionner les lignes (Lunches ou Ratings)
-2. Action → Export as CSV
-3. Télécharger le fichier
-
-**Via shell Django :**
-```python
-python manage.py shell
-from reservations.models import Lunch
-import csv
-from datetime import date
-
-# Exporter les réservations du mois en CSV
-lunches = Lunch.objects.filter(lunch_date__month=6, lunch_date__year=2026)
-with open('export.csv', 'w') as f:
-    writer = csv.writer(f)
-    writer.writerow(['Date', 'Utilisateur', 'Choix'])
-    for lunch in lunches:
-        writer.writerow([lunch.lunch_date, lunch.user.username, lunch.lunch_choice])
-```
-
-## Sécurité et bonnes pratiques
-
-### Mots de passe
-- Changer les mots de passe par défaut immédiatement
-- Utiliser des mots de passe complexes (min 12 caractères)
-- Ne pas partager les identifiants administrateur
-
-### Sauvegardes
-- Sauvegarder la BD quotidiennement
-- Tester les restaurations mensuellement
-- Conserver au moins 30 jours d'archives
-
-### Monitoring
-- Consulter les logs régulièrement
-- Vérifier l'espace disque
-- Surveiller le nombre d'utilisateurs actifs
-
-### Mises à jour
-- Garder Django à jour
-- Mettre à jour les dépendances mensuellement
-- Tester les mises à jour en staging avant production
-
-## Dépannage administrateur
-
-### Utilisateur oublié son mot de passe
 ```bash
+python manage.py init_db
+python manage.py createsuperuser
 python manage.py changepassword K123456
-# Donner le nouveau mot de passe temporaire
 ```
 
-### Réservation erronée à supprimer
-1. Django Admin → Lunches
-2. Sélectionner la réservation
-3. Delete
-4. Confirmer
+### Données de menus
 
-### Base de données pleine
 ```bash
-# Vérifier l'espace disque
-df -h
+python manage.py seed_june_menus
+python manage.py seed_june_menus --force
+```
 
-# Archiver/supprimer les anciennes données si nécessaire
+## Requêtes shell utiles
+
+### Réservations d'un jour
+
+```bash
 python manage.py shell
 ```
 
-### Trop de connexions simultanées
-- Augmenter les workers Gunicorn
-- Vérifier les requêtes lentes
-- Optimiser les requêtes à la BD
+```python
+from datetime import date
+from reservations.models import Lunch
 
-## Prochaines étapes
+Lunch.objects.filter(lunch_date=date(2026, 6, 15))
+```
 
-- [Configuration](Configuration.md) — Variables d'environnement
-- [Deployment](04-Deployment-Complete.md) — Déploiement en production
-- [Troubleshooting](Troubleshooting.md) — Dépannage avancé
+### Comptage par choix
+
+```python
+from django.db.models import Count
+from reservations.models import Lunch
+
+Lunch.objects.filter(lunch_date__year=2026, lunch_date__month=6).values("lunch_choice").annotate(total=Count("id"))
+```
+
+### Suggestions non lues
+
+```python
+from reservations.models import Suggestion
+
+Suggestion.objects.filter(is_read=False)
+```
+
+## Routine d'exploitation recommandée
+
+### Quotidien
+
+1. consulter les nouvelles suggestions ;
+2. vérifier les réservations à venir ;
+3. ajuster les menus si nécessaire.
+
+### Hebdomadaire
+
+1. saisir le menu du lundi au vendredi depuis `/admin-summary/` ;
+2. vérifier les notes des repas passés ;
+3. corriger les options de repas si besoin dans l'admin Django.
+
+### Ponctuel
+
+1. créer un nouveau staff ;
+2. corriger une donnée ;
+3. lancer les commandes de maintenance après déploiement.
+
+## Limites à connaître
+
+- il n'existe pas de page staff dédiée aux suggestions : elles sont consultables via l'admin Django et arrivent aussi par e-mail ;
+- la page `/admin-summary/` ne remplace pas l'admin Django pour l'édition détaillée des données ;
+- seuls les jours ouvrés figurent dans les vues mensuelles.

@@ -2,79 +2,102 @@
 
 **Retour :** [Accueil](Home.md)
 
-## Qu'est-ce que Lunch Reservation ?
+## Objectif du projet
 
-**Lunch Reservation** est une application web Django conçue pour gérer les réservations de repas du midi dans une entreprise. Elle permet aux employés de consulter le calendrier mensuel, de sélectionner leur repas pour chaque jour, et aux membres du personnel de visualiser l'ensemble des réservations.
+**Lunch Reservation** est une application web Django qui centralise la réservation des repas du midi dans un contexte d'entreprise.
 
-## Objectifs principaux
+Le produit couvre trois besoins principaux :
 
-1. **Simplifier les réservations** — Les employés peuvent réserver leur repas en quelques clics
-2. **Optimiser la gestion** — Le personnel visualise les besoins quotidiens et peut ajuster les quantités
-3. **Offrir du feedback** — Les utilisateurs peuvent noter les repas et suggérer des améliorations
-4. **Faciliter l'accès** — Interface intuitive et responsive, compatible avec tous les appareils
+1. permettre aux employés de réserver simplement un repas futur ;
+2. permettre au staff de préparer les menus et suivre les volumes ;
+3. recueillir un retour qualitatif via la notation des repas et les suggestions.
 
-## Public cible
+## À qui s'adresse l'application ?
 
-### Pour les employés
-- Consulter le calendrier mensuel
-- Choisir un repas parmi les options disponibles
-- Modifier leur réservation jusqu'au jour même
-- Noter les repas et suggérer des améliorations
+| Profil | Ce que la personne peut faire |
+|--------|-------------------------------|
+| Employé | S'inscrire, se connecter, réserver, annuler, noter un repas passé, envoyer une suggestion |
+| Staff (`is_staff=True`) | Accéder au récapitulatif mensuel, enregistrer les menus hebdomadaires |
+| Superuser | Utiliser l'admin Django complet sur `/django-admin/` |
 
-### Pour le personnel (CSE)
-- Accéder au récapitulatif mensuel complet
-- Définir le menu de la semaine
-- Analyser les réservations pour optimiser les commandes
-- Accéder à l'administration Django pour gérer les utilisateurs et les options de repas
+## Parcours principal employé
 
-## Architecture globale
+1. créer un compte avec un identifiant de type `K589479` ;
+2. se connecter ;
+3. ouvrir le calendrier ;
+4. choisir un jour ouvré autorisé ;
+5. sélectionner une option de repas disponible à cette date ;
+6. enregistrer ou annuler la réservation ;
+7. après le repas, attribuer une note de 1 à 5 étoiles.
 
-L'application est construite sur :
-- **Django** — Framework web Python
-- **SQLite** — Base de données (développement local)
-- **PostgreSQL** — Base de données recommandée en production (Vercel)
-- **HTML/CSS/JavaScript** — Interface utilisateur responsive
+## Parcours principal staff
 
-## Navigation en une minute
+1. se connecter avec un compte staff ;
+2. consulter `/admin-summary/` ;
+3. saisir le menu d'une semaine à partir d'un lundi ;
+4. lire le tableau mensuel des réservations ;
+5. surveiller les moyennes de notes par jour ;
+6. utiliser l'admin Django pour les opérations plus fines.
 
-1. **Je suis employé** → [Guide utilisateur](User-Guide.md)
-2. **Je suis responsable CSE** → [Guide staff](Staff-Guide.md)
-3. **Je veux déployer en production** → [Déploiement Vercel](Vercel-Deployment.md)
-4. **Je dois comprendre l'architecture** → [Architecture](Architecture.md)
-5. **Je rencontre un problème** → [Dépannage](Troubleshooting.md)
+## Règles métier importantes
 
-## Conventions importantes
+### Identifiant utilisateur
 
-### Format des identifiants utilisateur
-- Format : **1 lettre + 6 chiffres**
-- Exemples valides : `K589479`, `A123456`, `Z999999`
-- Ces identifiants correspondent aux badges d'entreprise
+- Format obligatoire : **1 lettre suivie de 6 chiffres**
+- Exemple : `Z999999`
 
-### Rôles et permissions
+### Jours affichés
 
-| Rôle | Description | Permissions |
-|------|-------------|-------------|
-| Utilisateur standard | Employé régulier | Consulter et modifier son propre calendrier |
-| Staff (`is_staff=True`) | Responsable CSE | Accéder au récapitulatif et à l'administration Django |
-| Superuser (optionnel) | Administrateur système | Accès complet à l'interface d'administration Django |
+- le calendrier utilisateur ne montre que les **jours ouvrés** du mois ;
+- les week-ends n'apparaissent pas dans la grille.
 
-### Jours ouvrables
-- L'application gère **lundi à dimanche**
-- Les jours passés sont automatiquement verrouillés (pas de modification possible)
-- Les réservations se font 1 mois calendaire à l'avance
+### Réservation
 
-## Données personnelles
+- une réservation est stockée dans `Lunch` ;
+- il ne peut exister qu'une seule réservation par utilisateur et par date ;
+- le choix enregistré peut être remplacé par un autre ;
+- un enregistrement vide annule la réservation.
 
-L'application stocke minimalement :
-- Identifiant utilisateur (badge)
-- Nom et prénom
-- Historique des réservations
-- Notes et suggestions optionnelles
+### Délai minimal selon l'option
 
-Aucune donnée n'est partagée avec des tiers. Les données sont hébergées sur les serveurs de l'entreprise.
+Chaque option de repas possède un champ `advance_days` :
 
-## Prochaines étapes
+- si la date choisie est trop proche, l'option n'est pas proposée ;
+- avec les données initiales, plusieurs plats demandent **7 jours d'anticipation** ;
+- les salades ajoutées par `init_db` demandent **2 jours**.
 
-- **Installer et lancer l'app** : [Getting Started](Getting-Started.md)
-- **Configurer l'environnement** : [Configuration](Configuration.md)
-- **Déployer en production** : [Deployment](Deployment.md)
+### Notation
+
+- la notation est réservée aux repas passés ;
+- une note va de **1 à 5** ;
+- une seule note existe par réservation ;
+- modifier la note remplace la précédente.
+
+### Suggestions
+
+- une suggestion est enregistrée en base ;
+- l'application tente ensuite un envoi mail vers `SUGGESTION_RECIPIENT_EMAIL`.
+
+## Concepts du domaine
+
+| Concept | Description |
+|--------|-------------|
+| `MealOption` | Option de repas sélectionnable par l'utilisateur |
+| `DailyMenu` | Intitulé informatif du menu du jour affiché dans le calendrier |
+| `Lunch` | Réservation effective pour un utilisateur et une date |
+| `MealRating` | Note liée à une réservation passée |
+| `Suggestion` | Retour libre saisi depuis le tableau de bord |
+| `UserProfile` | Profil complémentaire contenant le numéro de badge |
+
+## Ce que l'application ne fait pas
+
+- pas de paiement ;
+- pas de gestion multi-sites ou multi-restaurants ;
+- pas de planning de week-end dans l'interface utilisateur ;
+- pas d'API publique tokenisée : seules les sessions web Django sont utilisées.
+
+## Lire ensuite
+
+- [Getting Started](Getting-Started.md) pour lancer le projet ;
+- [Guide utilisateur](User-Guide.md) pour l'usage quotidien ;
+- [Guide du développeur](02-Developer-Guide.md) pour comprendre le code.
